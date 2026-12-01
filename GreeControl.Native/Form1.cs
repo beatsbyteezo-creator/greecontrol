@@ -17,11 +17,12 @@ public sealed class Form1 : Window
 {
     private const double FallbackOpacity = 0.94;
     private const double CornerRadius = 24;
-    private const double SlideDistance = 10;
+    private const double SlideDistance = 18;
     private FrostedBackdrop? backdrop;
     private IntPtr panelHandle;
-    private readonly DispatcherTimer panelAnimation = new() { Interval = TimeSpan.FromMilliseconds(15) };
-    private readonly Stopwatch transitionClock = new();
+    private bool animating;
+    private TimeSpan? firstFrameTime;
+    private TimeSpan? lastFrameTime;
     private Rect restingBounds = Rect.Empty;
     private bool panelRequested = true;
     private bool panelReady;
@@ -83,7 +84,6 @@ public sealed class Form1 : Window
             var radius = Math.Min(CornerRadius, Math.Min(e.NewSize.Width, e.NewSize.Height) / 2);
             panel.Clip = new RectangleGeometry(new Rect(e.NewSize), radius, radius);
         };
-        panelAnimation.Tick += (_, _) => AdvanceAnimation();
         SourceInitialized += (_, _) =>
         {
             panelHandle = new WindowInteropHelper(this).Handle;
@@ -101,7 +101,8 @@ public sealed class Form1 : Window
         Closed += (_, _) =>
         {
             closed = true;
-            panelAnimation.Stop();
+            webPageReady = false;
+            StopPanelAnimation();
             assistantMonitor.Stop();
             updateMonitor.Stop();
             trayIcon.Visible = false;
@@ -109,8 +110,8 @@ public sealed class Form1 : Window
             trayMenu.Dispose();
             icon?.Dispose();
             backdrop?.Dispose();
-            browser.Dispose();
             StopBridge();
+            browser.Dispose();
         };
     }
 
@@ -119,7 +120,11 @@ public sealed class Form1 : Window
         if (!reallyExit)
         {
             e.Cancel = true;
-            HideToTray();
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!closed && !exitRequested)
+                    HideToTray();
+            });
             return;
         }
         base.OnClosing(e);
@@ -139,9 +144,9 @@ public sealed class Form1 : Window
         AnimatePanel(0);
     }
 
-    private void RestoreFromTray()
+    internal void RestoreFromTray()
     {
-        if (exitRequested)
+        if (closed || exitRequested)
             return;
 
         panelRequested = true;
@@ -166,7 +171,6 @@ public sealed class Form1 : Window
             await Task.Delay(35);
         }
 
-        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
         if (request == entranceRequest && panelRequested && IsVisible && !exitRequested)
             AnimatePanel(1);
     }
@@ -192,37 +196,68 @@ public sealed class Form1 : Window
 
     private void AnimatePanel(double target)
     {
-        if (panelAnimation.IsEnabled && transitionTarget == target)
+        if (animating && transitionTarget == target)
             return;
 
         transitionStart = progress;
         transitionTarget = target;
-        transitionClock.Restart();
-        if (progress != target)
+        firstFrameTime = null;
+        if (progress != target && SystemParameters.ClientAreaAnimation)
         {
             if (target == 1 && progress == 0 && backdrop is not null)
                 PresentFrostedPanel(restingBounds.Left, restingBounds.Top + SlideDistance);
-            panelAnimation.Start();
+            if (!animating)
+            {
+                animating = true;
+                CompositionTarget.Rendering += AdvanceAnimation;
+            }
             return;
         }
 
         FinishAnimation();
     }
 
-    private void AdvanceAnimation()
+    private void AdvanceAnimation(object? sender, EventArgs e)
     {
-        var duration = transitionTarget == 1 ? 110 : 90;
-        var fraction = Math.Min(1, transitionClock.Elapsed.TotalMilliseconds / duration);
-        var eased = 1 - (1 - fraction) * (1 - fraction);
+        var frameTime = ((RenderingEventArgs)e).RenderingTime;
+        if (frameTime == lastFrameTime)
+            return;
+
+        lastFrameTime = frameTime;
+        if (firstFrameTime is null)
+        {
+            firstFrameTime = frameTime;
+            return;
+        }
+
+        var duration = (transitionTarget == 1 ? 210 : 170) * Math.Abs(transitionTarget - transitionStart);
+        var fraction = (frameTime - firstFrameTime.Value).TotalMilliseconds / Math.Max(60, duration);
+        if (fraction >= 1)
+        {
+            FinishAnimation();
+            return;
+        }
+
+        var eased = transitionTarget == 1
+            ? 1 - (1 - fraction) * (1 - fraction)
+            : fraction * fraction;
         progress = transitionStart + (transitionTarget - transitionStart) * eased;
         ApplyPanelFrame();
-        if (fraction >= 1)
-            FinishAnimation();
+    }
+
+    private void StopPanelAnimation()
+    {
+        if (!animating)
+            return;
+
+        CompositionTarget.Rendering -= AdvanceAnimation;
+        animating = false;
+        lastFrameTime = null;
     }
 
     private void FinishAnimation()
     {
-        panelAnimation.Stop();
+        StopPanelAnimation();
         progress = transitionTarget;
         ApplyPanelFrame();
         if (progress != 0)
@@ -292,13 +327,15 @@ public sealed class Form1 : Window
             browser.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = webViewProfile };
             bridge = new Process
             {
-                StartInfo = new ProcessStartInfo(File.Exists(nodeExecutable) ? nodeExecutable : "node", "\"" + Path.Combine(root, "servidor.cjs") + "\"")
+                StartInfo = new ProcessStartInfo(File.Exists(nodeExecutable) ? nodeExecutable : "node")
                 {
                     WorkingDirectory = root,
                     UseShellExecute = false,
                     CreateNoWindow = true,
+                    RedirectStandardInput = true,
                     RedirectStandardOutput = true,
-                    RedirectStandardError = true
+                    RedirectStandardError = true,
+                    ArgumentList = { Path.Combine(root, "servidor.cjs"), "--native-parent" }
                 },
                 EnableRaisingEvents = true
             };
@@ -307,6 +344,8 @@ public sealed class Form1 : Window
             var completed = await Task.WhenAny(readUrl, Task.Delay(TimeSpan.FromSeconds(12)));
             if (completed != readUrl) throw new InvalidOperationException("A ponte local demorou para iniciar.");
             var url = await readUrl;
+            if (closed || exitRequested)
+                return;
             if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal))
                 throw new InvalidOperationException("Não foi possível iniciar a ponte local do Gree.");
 
@@ -318,6 +357,8 @@ public sealed class Form1 : Window
             var origin = JsonSerializer.Serialize(new Uri(url).GetLeftPart(UriPartial.Authority));
             var frosted = backdrop is null ? "false" : "true";
             await browser.EnsureCoreWebView2Async();
+            if (closed || exitRequested)
+                return;
             await browser.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($$"""
                 if (window === window.top && location.origin === {{origin}}) document.addEventListener('DOMContentLoaded', () => {
                     const root = document.documentElement;
@@ -325,6 +366,8 @@ public sealed class Form1 : Window
                     if ({{frosted}}) root.setAttribute('data-frosted-panel', '');
                 }, { once: true });
                 """);
+            if (closed || exitRequested)
+                return;
             browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
             browser.CoreWebView2.Settings.IsStatusBarEnabled = false;
@@ -375,6 +418,14 @@ public sealed class Form1 : Window
             };
             browser.CoreWebView2.NavigationCompleted += (_, navigation) =>
             {
+                if (closed || exitRequested)
+                    return;
+                if (!panelReady && !navigation.IsSuccess)
+                {
+                    ReportStartupFailure(new InvalidOperationException(
+                        $"Não foi possível carregar o painel do Gree Control ({navigation.WebErrorStatus})."));
+                    return;
+                }
                 if (!panelReady)
                 {
                     panelReady = true;
@@ -399,13 +450,20 @@ public sealed class Form1 : Window
         }
         catch (Exception ex)
         {
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "GreeControl-startup.log"), $"{DateTime.Now:O}{Environment.NewLine}{ex}{Environment.NewLine}"); } catch { }
-            if (closed) return;
-            System.Windows.MessageBox.Show(ex.Message, "Gree Control", MessageBoxButton.OK, MessageBoxImage.Error);
-            reallyExit = true;
-            trayIcon.Visible = false;
-            Close();
+            ReportStartupFailure(ex);
         }
+    }
+
+    private void ReportStartupFailure(Exception error)
+    {
+        if (closed || exitRequested)
+            return;
+
+        exitRequested = true;
+        try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "GreeControl-startup.log"), $"{DateTime.Now:O}{Environment.NewLine}{error}{Environment.NewLine}"); } catch { }
+        System.Windows.MessageBox.Show(error.Message, "Gree Control", MessageBoxButton.OK, MessageBoxImage.Error);
+        reallyExit = true;
+        Close();
     }
 
     private async Task CheckForUpdatesAsync()
@@ -435,6 +493,8 @@ public sealed class Form1 : Window
             Dispatcher.BeginInvoke(() => ShowUpdateNotice(message, actionLabel, persistent));
             return;
         }
+        if (closed)
+            return;
         if (!webPageReady || browser.CoreWebView2 is null)
         {
             pendingUpdateNotice = message;
@@ -459,11 +519,18 @@ public sealed class Form1 : Window
 
     private void StopBridge()
     {
+        var process = bridge;
+        bridge = null;
+        if (process is null)
+            return;
+
         try
         {
-            if (bridge is { HasExited: false }) bridge.Kill(entireProcessTree: true);
-            bridge?.Dispose();
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
         }
-        catch { }
+        catch (InvalidOperationException) { }
+        catch (Win32Exception) { }
+        finally { process.Dispose(); }
     }
 }

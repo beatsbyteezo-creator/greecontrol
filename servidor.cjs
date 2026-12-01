@@ -185,6 +185,11 @@ const server=http.createServer(async (req,res)=>{
   res.end(JSON.stringify(await operation));
  }catch(error){res.writeHead(400).end(JSON.stringify({error:error.message}));}
 });
+if(process.argv.includes('--native-parent')){
+ process.stdin.on('end',()=>process.exit(0));
+ process.stdin.resume();
+}
+
 server.listen(port,'0.0.0.0',()=>{
  const ip=findLanAddress();
  const listenPort=server.address().port;

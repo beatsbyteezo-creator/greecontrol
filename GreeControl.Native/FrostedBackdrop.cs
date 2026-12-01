@@ -80,6 +80,10 @@ internal sealed class FrostedBackdrop : IDisposable
         if (newWidth <= 0 || newHeight <= 0 || newDiameter <= 0)
             return;
 
+        if (visible && rect.Left == left && rect.Top == top &&
+            newWidth == width && newHeight == height && newDiameter == cornerDiameter)
+            return;
+
         var flags = NoActivate | NoZOrder;
         if (!visible || newWidth != width || newHeight != height || newDiameter != cornerDiameter)
         {
