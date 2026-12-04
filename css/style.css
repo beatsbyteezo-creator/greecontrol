@@ -74,7 +74,21 @@ body{display:block}
 .fan-slider{height:20px;margin-top:1px}.fan-slider::-webkit-slider-runnable-track,.fan-slider::-moz-range-track{height:10px}.fan-scale{font-size:8px}
 .chip{height:42px;font-size:13px;gap:5px}.chip.on{box-shadow:none}.chip svg{width:18px}.chips{gap:5px;margin-bottom:5px}
 .nav{margin:0;padding:2px;border:0;border-radius:15px}.nav button{border:0;font-size:12px}
-#connection{display:block;min-height:16px;font-size:12px;color:#c9d7e8;margin-top:3px}
+.connection-panel{flex:0 0 auto;margin-top:3px}
+#connection{display:flex;align-items:center;gap:7px;min-height:16px;font-size:12px;color:#c9d7e8}
+.connection-dot{width:8px;height:8px;border-radius:50%;background:#ff737e;flex:none}
+[data-connection="connected"] .connection-dot{background:#55e6a3}
+[data-connection="searching"] .connection-dot{background:#ffd366;animation:connection-pulse 1.15s ease-in-out infinite}
+@keyframes connection-pulse{50%{opacity:.32}}
+#connectionRecovery:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+#lastReading{font-size:10px;color:#c9d7e8}
+.app :is(.modes,.temp,.fan,.chips,#pw,#velBtn){transition:opacity .25s ease}
+.controls-disconnected :is(.modes,.temp,.fan,.chips,#pw,#velBtn){opacity:.42;pointer-events:none}
+.controls-disconnected :is(.modes,.chips) button:disabled,.controls-disconnected .fan .v:disabled{opacity:1}
+@media(prefers-reduced-motion:reduce){
+  [data-connection="searching"] .connection-dot{animation:none}
+  .app :is(.modes,.temp,.fan,.chips,#pw,#velBtn){transition:none}
+}
 dialog{width:calc(100% - 32px);max-width:360px;margin:auto;padding:16px;border:1px solid #ffffff26;border-radius:20px;background:#262a34;color:var(--tx)}
 dialog input,dialog button{padding:8px;margin-top:8px;border-radius:8px}
 dialog input{width:100%} dialog button{background:#ffffff16} dialog::backdrop{background:#0008}

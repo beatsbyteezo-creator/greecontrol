@@ -40,6 +40,16 @@
     </div>
   </div>
 
+  <div class="connection-panel" data-connection="disconnected">
+    <button id="connection" type="button" title="Configurar conexão">
+      <span class="connection-dot" aria-hidden="true"></span><span id="connectionText" role="status">Desconectado</span>
+    </button>
+    <div id="connectionRecovery" hidden>
+      <button class="settings-action" id="retryConnection" type="button">Tentar novamente</button>
+      <button class="settings-action" id="scanConnection" type="button">Procurar na rede</button>
+    </div>
+  </div>
+
   <div class="update-overlay" id="updateNotice" hidden>
     <section class="update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle" aria-describedby="updateNoticeMessage">
       <div class="update-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3"/></svg></div>
@@ -60,7 +70,7 @@
 
   <section class="card status">
     <svg class="ico snow-icon" id="sIco"><use href="#snow"/></svg>
-    <div><div class="big"><span class="temp-window" id="tempWindow"><span class="temperature-value" id="sT">22</span></span><sup>°C</sup></div><div class="st" id="sL">Resfriando</div></div>
+    <div><div class="big"><span class="temp-window" id="tempWindow"><span class="temperature-value" id="sT">–</span></span><sup id="temperatureUnit" hidden>°C</sup></div><div class="st" id="sL">Desconectado</div><small id="lastReading" hidden></small></div>
     <div class="sep"></div>
     <div class="vel"><small>Velocidade</small>
       <button class="sel" id="velBtn" aria-label="Alterar velocidade"><svg class="fan-icon"><use href="#fan"/></svg><span id="velT">Auto</span><svg class="ch"><use href="#chev"/></svg></button>
@@ -84,7 +94,7 @@
   <section class="card fan">
     <svg class="fan-icon"><use href="#fan"/></svg>
     <div class="m"><div class="fan-title">Velocidade do ventilador</div><div class="fan-track-wrap"><div class="fan-segments" aria-hidden="true"><i></i><i></i><i></i><i></i></div><input class="fan-slider" id="fanSlider" type="range" min="0" max="3" step="1" value="0" aria-label="Velocidade do ventilador"></div><div class="fan-scale" aria-hidden="true"><span>Auto</span><span>Baixo</span><span>Médio</span><span>Alto</span></div></div>
-    <div class="v"><span id="fT">Auto</span><svg><use href="#chev"/></svg></div>
+    <button class="v" type="button" aria-label="Alterar velocidade do ventilador"><span id="fT">Auto</span><svg><use href="#chev"/></svg></button>
   </section>
 
   <div class="chips">

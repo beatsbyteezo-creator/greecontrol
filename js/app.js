@@ -17,10 +17,18 @@ function render(){
   app.dataset.sleep=$('.chip[data-t="sono"]').classList.contains("on");
   app.dataset.eco=$('.chip[data-t="eco"]').classList.contains("on");
   app.dataset.vane=$('.chip[data-t="aletas"]').classList.contains("on");
-  setTemperatureDisplay(st.t);
+  const displayedTemp=st.connected?st.t:st.lastReading?.temp;
+  setTemperatureDisplay(displayedTemp??'–');
+  $("#temperatureUnit").hidden=displayedTemp==null;
+  const lastReading=$("#lastReading");
+  lastReading.hidden=st.connected||!st.lastReading;
+  if(!lastReading.hidden){
+    const time=new Date(st.lastReading.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    lastReading.textContent=`Última leitura: ${displayedTemp}° às ${time}`;
+  }
   const tempSlider=$("#tempSlider");
   if(tempSlider){if(!st.tempDragging)tempSlider.value=st.t;tempSlider.style.setProperty('--temp-progress',`${((st.t-16)/14)*100}%`)}
-  $("#sL").textContent=st.on?m.l:"Desligado";
+  $("#sL").textContent=st.connected?(st.on?m.l:"Desligado"):"Desconectado";
   $("#sIco use").setAttribute("href","#"+m.i);
   $$(".mode").forEach(b=>b.classList.toggle("on",+b.dataset.m===st.m));
   const fanSlider=$("#fanSlider");
@@ -32,7 +40,6 @@ function render(){
   $("#detailMode").textContent=st.connected?m.l:"Indisponível";
   $("#detailFan").textContent=st.connected?fans[st.f]:"Indisponível";
   $("#detailIP").textContent=st.connected?(st.ip||"Conectado na rede local"):"Aguardando conexão";
-  $("#settingsConnection").textContent=st.connected?`Conectado · ${st.ip||"rede local"}`:"Buscando na rede local";
 }
 function setTemperatureDisplay(value){
   const current=$("#sT");

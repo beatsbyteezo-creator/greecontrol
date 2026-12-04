@@ -12,12 +12,13 @@
     return data;
   };
   const dialog=$('#connectDialog'), ipInput=$('#deviceIP'), message=$('#connectMessage');
-  const connection=document.createElement('button');
-  connection.id='connection';
-  connection.type='button';
-  connection.setAttribute('aria-live','polite');
-  connection.textContent='Buscando o Gree...';
-  $('.top').after(connection);
+  const connection=$('#connection'), panel=$('.connection-panel'), recovery=$('#connectionRecovery');
+  function showConnection(kind,label){
+    panel.dataset.connection=kind;
+    $('#connectionText').textContent=label;
+    $('#settingsConnection').textContent=label;
+    recovery.hidden=kind!=='disconnected'||!token;
+  }
   const modesWire=[1,4,2,3,0], fansWire=[0,1,3,5], vanesWire=[0,1,2,4,6];
   const labels=['Auto','Balanco','Alto','Medio','Baixo'];
   const pairDialog=$('#pairDialog'),pairForm=$('#pairForm'),pairCode=$('#pairCode'),pairMessage=$('#pairMessage');
@@ -30,18 +31,22 @@
       token=data.token;localStorage.setItem('gree.sessionToken',token);sessionStorage.setItem('gree.sessionToken',token);location.reload();
     }catch(error){pairMessage.textContent=error.message;}
   };
-  const controls=$$('#pw,#tempSlider,#velBtn,.mode,#fanSlider,.chip');
+  const controls=$$('#pw,#tempSlider,#velBtn,.mode,#fanSlider,.fan .v,.chip');
   let state=null, pending=0, requests=Promise.resolve(), reconnectTimer=0, retryDelay=5000, connecting=false;
   const rememberedIP=()=>{try{return localStorage.getItem('gree.lastIP')||''}catch{return ''}};
   const rememberIP=ip=>{try{if(ip)localStorage.setItem('gree.lastIP',ip)}catch{}};
   st.on=false;
+  try{
+    const saved=JSON.parse(localStorage.getItem('gree.lastReading'));
+    if(Number.isInteger(saved?.temp)&&Number.isFinite(saved?.at))st.lastReading=saved;
+  }catch{}
   if(token)fetch('/api/info',{headers:{'x-gree-token':token}}).then(response=>{
     if(!response.ok){
       if(!new URLSearchParams(location.search).has('token')){
         try{localStorage.removeItem('gree.sessionToken');sessionStorage.removeItem('gree.sessionToken')}catch{}
         token=null;
         if(!pairDialog.open)pairDialog.showModal();
-        connection.textContent='Pareie este iPhone novamente';
+        showConnection('disconnected','Pareie este iPhone novamente');
       }
       return null;
     }
@@ -89,6 +94,10 @@
     st.on=state.Pow===1;
     st.t=state.SetTem;
     st.confirmedT=state.SetTem;
+    if(Number.isInteger(state.SetTem)){
+      st.lastReading={temp:state.SetTem,at:Date.now()};
+      try{localStorage.setItem('gree.lastReading',JSON.stringify(st.lastReading))}catch{}
+    }
     st.m=Math.max(0,modesWire.indexOf(state.Mod));
     st.f=state.WdSpd===0?0:state.WdSpd===1?1:state.WdSpd<=3?2:3;
     st.vane=Math.max(0,vanesWire.indexOf(state.SwUpDn));
@@ -99,25 +108,21 @@
     render();
     window.dispatchEvent(new CustomEvent('gree:state',{detail:{connected:true,on:st.on,temp:st.t,mode:st.m,fan:st.f,ip:st.ip}}));
     rememberIP(result.ip);
-    connection.textContent='Gree conectado · '+result.ip;
+    showConnection('connected',result.ip?'Conectado · '+result.ip:'Conectado');
     connection.title='Conectado ao aparelho Gree em '+result.ip;
   }
   function updateControls(){
     // Keep controls visually steady during network round-trips; dim only when disconnected.
     for(const button of controls)button.disabled=!state;
     const assistantApply=$('#applyRecommendation');if(assistantApply&&!assistantApply.dataset.sending)assistantApply.disabled=!state;
-    connection.disabled=false;
+    $('#app').classList.toggle('controls-disconnected',!state);
     for(const [selector,key] of [['.chip[data-t="eco"]','SvSt'],['.chip[data-t="sono"]','SwhSlp'],['.chip[data-t="aletas"]','SwUpDn']]){
       if(state?.[key]==null)$(selector).disabled=true;
-    }
-    if(!state){
-      $('#sT').textContent='-';
-      $('#sL').textContent='Desconectado';
     }
   }
   function scheduleReconnect(){
     if(reconnectTimer||state||!token)return;
-    connection.textContent='Sem conexao · nova tentativa em '+Math.round(retryDelay/1000)+'s';
+    showConnection('disconnected','Desconectado');
     reconnectTimer=setTimeout(()=>{
       reconnectTimer=0;
       retryDelay=Math.min(20000,Math.round(retryDelay*1.35));
@@ -143,13 +148,13 @@
       if(!response.ok)throw new Error(result.error||'Falha na comunicacao com o Gree');
       apply(result);
       message.textContent=result.outcome?.ok===false?result.outcome.message:'';
-      if(input.action==='command'&&message.textContent){connection.textContent=message.textContent;connection.title=message.textContent}
+      if(input.action==='command'&&message.textContent){showConnection('connected',message.textContent);connection.title=message.textContent}
       if(input.action==='connect')dialog.close();
       return result;
     }catch(error){
       message.textContent=error.message;
       connection.title=error.message;
-      connection.textContent=input.action==='connect'?'Nao conectado · tentando novamente':'Conexao perdida';
+      if(input.action!=='connect')showConnection('disconnected','Conexão perdida');
       state=null;
       st.on=false;
       st.connected=false;
@@ -161,18 +166,18 @@
       return null;
     }finally{updateControls();}
   }
-  async function connectAutomatically(){
-    if(!token){connection.textContent='Abra pelo arquivo .bat para conectar';return}
+  async function connectAutomatically(scanOnly=false){
+    if(!token){showConnection('disconnected','Aguardando pareamento');return}
     if(state||pending||connecting)return;
+    if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=0}
     connecting=true;
+    showConnection('searching','Procurando o ar…');
     try{
-      const saved=rememberedIP();
+      const saved=scanOnly?'':rememberedIP();
       if(saved){
-        connection.textContent='Tentando o ultimo IP salvo...';
         let result=await run({action:'connect',ip:saved});
         if(result){retryDelay=5000;return}
       }
-      connection.textContent='Procurando o Gree em toda a rede Wi-Fi...';
       const result=await run({action:'connect'});
       if(result){
         retryDelay=5000;
@@ -202,15 +207,24 @@
     if(!token)message.textContent='Abra pelo arquivo .bat para ativar a conexao.';
   }
   connection.onclick=open;
+  $('#retryConnection').onclick=()=>void connectAutomatically();
+  $('#scanConnection').onclick=()=>void connectAutomatically(true);
   $('#closeConnection').onclick=()=>dialog.close();
   $('#connectForm').onsubmit=e=>{
     e.preventDefault();
-    if(!token)return;
+    if(!token||connecting||pending)return;
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=0}
     message.textContent='Procurando o aparelho.';
+    connecting=true;
+    showConnection('searching','Procurando o ar…');
     void (async()=>{
-      const result=await run({action:'connect',ip:ipInput.value.trim()||undefined});
-      if(!result)scheduleReconnect();
+      try{
+        const result=await run({action:'connect',ip:ipInput.value.trim()||undefined});
+        if(!result&&state)showConnection('connected',st.ip?'Conectado · '+st.ip:'Conectado');
+      }finally{
+        connecting=false;
+        if(!state)scheduleReconnect();
+      }
     })();
   };
   $('#pw').onclick=()=>command('Pow',st.on?0:1);
@@ -237,6 +251,7 @@
   $('.chip[data-t="sono"]').onclick=()=>{if(state)command('SwhSlp',state.SwhSlp===1?0:1)};
   $('.chip[data-t="aletas"]').onclick=()=>{if(state)command('SwUpDn',vanesWire[(st.vane+1)%vanesWire.length])};
   $('#openConnectionSettings').onclick=open;
-  setTimeout(()=>{updateControls();void connectAutomatically()},150);
+  updateControls();
+  setTimeout(()=>void connectAutomatically(),150);
   setInterval(()=>{if(state&&!document.hidden)void run({action:'status'})},10000);
 }
