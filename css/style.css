@@ -289,3 +289,68 @@ html[data-native-panel] #hidePanel{display:grid}
 
 #lanManagement{margin-top:10px}
 #lanSessions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Painel */
+#app{background:radial-gradient(ellipse 85% 40% at 50% 16%,#153f59,transparent),linear-gradient(#0a192c,#08111f 75%);--mut:#adbed1;--tx:#f3f8ff;padding:16px;gap:9px;border-radius:24px;overflow-y:auto}
+#app .logo small{display:inline-block;margin-left:10px;font-size:13px;color:#c2d8ee;vertical-align:middle}
+#app .card,#app .nav,#app .chip,#app .view-panel{background:#122338;border:1px solid #253950;box-shadow:none;backdrop-filter:none}
+#app .card{border-radius:20px}
+#app .status{background:linear-gradient(115deg,#184669,#10263e);border-color:#285273;padding:10px 20px}
+#app .vel{display:flex;align-items:flex-end;flex-direction:column;gap:4px}
+#app .vel small{font-size:12px;color:#bed4eb}
+#app .sel{width:auto;margin:0;padding:0}
+#app .st{color:#a6e6ff}
+#app .mode.on,#app .chip.on,#app #pw.on{background:#89deff;color:#062439;box-shadow:none}
+#app .mode.on span{background:none;color:inherit;box-shadow:none}
+#app .mode.on svg,#app .chip.on svg{color:inherit;stroke:currentColor;filter:none}
+#app .mode{font-size:12px;border-radius:15px}
+#app .temp-track-wrap{gap:12px}
+#app #tempSlider{min-width:0;flex:1}
+#app .temp-limits{margin:0 50px}
+.degree{display:grid;place-items:center;flex:0 0 38px;height:38px;font:500 24px/1 "Segoe UI";background:#233f59;color:#ade9ff;border-radius:50%}
+.degree:enabled:hover{background:#39749b}
+.degree:disabled{opacity:.4}
+#app .nav button.on{color:#88deff}
+#app .nav button{font-size:11px;min-width:0;padding-inline:4px}
+#app .fan small,#app .temp-range{font-size:13px;color:#c5d6e9}
+#app .connection-panel{margin:0}
+#app #connection{color:#bfe4f6}
+#app .scene{min-height:85px;max-height:24dvh}
+@media(max-height:760px),(max-width:380px){#app{padding:9px;gap:5px}#app .status{padding:6px 10px}.degree{height:32px;flex-basis:32px}#app .mode{font-size:11px}}
+html[data-native-panel] #app{border-radius:0}
+
+/* Grafite e menta */
+body,html[data-native-panel]{background:#111313}
+#app{--tx:#f5f6f3;--mut:#b2bab6;--ac:#65d5ac;--ac2:#a1f2cf;--line:#373c3a;background:radial-gradient(ellipse 74% 32% at 50% 20%,#34473f 0%,transparent 90%),linear-gradient(#191c1b,#101111 72%);color:var(--tx);border-color:#383d3a}
+#app .card,#app .nav,#app .chip,#app .view-panel,#app .ib,#app .mode span{background:#202322;border-color:#343836;box-shadow:none}
+#app .status{background:linear-gradient(115deg,#293e36,#202523 75%);border-color:#41544c}
+#app .mode.on,#app .chip.on,#app[data-on=true] #pw{background:#a2f2ce;color:#102c20;border-color:transparent}
+#app .mode.on span{background:transparent}
+#app .chip.on:hover,#app .mode.on:hover,#app .degree:enabled:hover{background:#c1ffe2;color:#112e21}
+#app .logo small,#app .vel small,#app .fan-title,#app .temp-range,#app .temp-limits,#app .fan-scale,#app .nav button,.app #connectionText{color:#bcc5bf}
+#app .mode:not(.on),#app .chip:not(.on),#app .sel,#app .fan .v{color:#e3e8e5}
+#app .st,#app .nav button.on,#app .status .ico,#app .fan>svg{color:#a2f2ce;filter:none}
+#app .degree,#app #connectionRecovery button{color:#b6f9da;background:#31463c}
+#app .fan-segments i{background:#414743;box-shadow:none}
+#app .fan-segments i.lit{background:#8ce4bc;box-shadow:none}
+#app #tempSlider::-webkit-slider-runnable-track{height:9px;background:linear-gradient(90deg,#62c79d,#a2f2ce var(--temp-progress),#414743 var(--temp-progress));box-shadow:none}
+#app #tempSlider::-webkit-slider-thumb{width:19px;height:19px;border-radius:50%;margin-top:-5px;background:#edfff6;border:3px solid #8ce4bc;box-shadow:0 2px 5px #0006}
+#app #tempSlider::-moz-range-track{background:linear-gradient(90deg,#62c79d,#a2f2ce var(--temp-progress),#414743 var(--temp-progress))}
+#app #cv{filter:saturate(.35)}
+#app :focus-visible{outline:2px solid #a2f2ce;outline-offset:2px}
+#app .view-panel>*{flex-shrink:0}
+#app .meter{background:#191d1b;padding:13px;border-radius:15px;color:#d9e6df;font-size:13px}
+.meter label,.meter p,.meter small{display:block;margin-top:7px}
+.meter small{color:#b8c3bc}
+#app .meter button{margin-top:8px}
+#bars{display:flex;height:48px;gap:3px;margin-top:12px}
+#bars span{flex:1;background:#494c4a;border-radius:3px}
+#watts{width:87px;padding:5px;border-radius:8px}
+#days{grid-column:1/-1;border:0;padding:6px 0}
+#days:not([hidden]){display:flex;justify-content:space-between}
+#days label{display:grid;gap:5px;justify-items:center}
+#app #days input{width:18px;height:18px;accent-color:#94eac2}
+#app .view-panel :is(input,select,.settings-action,.history-ranges button.on){background-color:#30453b;color:#dcffed;border-color:#4a6055}
+#app :is(.detail-grid article,.history-card,.settings-item,.comfort-profile,.routine-row){background:#191d1b;border-color:#373f3b}
+#app .mode.on svg{filter:none!important}
+#app .fan-scale,#app .fan-title{font-size:11px}

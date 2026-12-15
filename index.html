@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gree Control</title>
-<meta name="theme-color" content="#171c2a">
+<meta name="theme-color" content="#191c1b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Gree Control">
@@ -81,13 +81,13 @@
     <button class="mode on" data-m="0"><span><svg><use href="#snow"/></svg></span>Frio</button>
     <button class="mode" data-m="1"><span><svg><use href="#sun"/></svg></span>Calor</button>
     <button class="mode" data-m="2"><span><svg><use href="#drop"/></svg></span>Seco</button>
-    <button class="mode" data-m="3"><span><svg class="fan-icon"><use href="#fan"/></svg></span>Fan</button>
+    <button class="mode" data-m="3"><span><svg class="fan-icon"><use href="#fan"/></svg></span>Ventilar</button>
     <button class="mode" data-m="4"><span><svg><use href="#auto"/></svg></span>Auto</button>
   </section>
 
   <section class="card temp">
-    <div class="temp-head"><span class="temp-range">Temperatura</span></div>
-    <div class="temp-track-wrap"><input class="temp-slider" id="tempSlider" type="range" min="16" max="30" step="1" value="22" aria-label="Temperatura desejada, de 16 a 30 graus"></div>
+    <div class="temp-head"><span class="temp-range">Temperatura desejada</span></div>
+    <div class="temp-track-wrap"><button class="degree" aria-label="Diminuir um grau">−</button><input class="temp-slider" id="tempSlider" type="range" min="16" max="30" step="1" value="22" aria-label="Temperatura desejada, de 16 a 30 graus"><button class="degree" aria-label="Aumentar um grau">+</button></div>
     <div class="temp-limits" aria-hidden="true"><span>16 °C</span><span>30 °C</span></div>
   </section>
 
@@ -112,10 +112,15 @@
       <article><small>Ventilador</small><strong id="detailFan">Indisponível</strong></article>
       <article class="detail-wide"><small>Conexão local</small><strong id="detailIP">Aguardando conexão</strong></article>
     </div>
-    <section class="history-card">
-      <div class="history-head"><div><strong>Historico confirmado</strong><small>Temperatura definida no Gree · sem sensor interno</small></div><div class="history-ranges"><button class="on" data-history-range="24">24 h</button><button data-history-range="168">7 dias</button><button data-history-range="720">30 dias</button></div></div>
+    <section class="meter"><strong>Resposta do aparelho</strong><p id="health">Aguardando leitura</p><button class="settings-action" id="probe">Testar conexão</button></section>
+<section class="meter"><strong>Energia estimada · últimas 24 h</strong>
+<label>Potência média em uso (W) <input id="watts" type="number" min="1" max="50000" step="1" placeholder="Watts"></label>
+<p id="energyTotal"></p><div id="bars"></div><small>24 h atrás <span style="float:right">Agora</span></small>
+<p id="coverage"></p><small>Estimativa por hora com potência constante. Cinza indica falta de dados. Não é uma medição.</small></section>
+<section class="history-card">
+      <div class="history-head"><div><strong>Histórico confirmado</strong><small>Temperatura definida no Gree · sem sensor interno</small></div><div class="history-ranges"><button class="on" data-history-range="24">24 h</button><button data-history-range="168">7 dias</button><button data-history-range="720">30 dias</button></div></div>
       <canvas id="historyCanvas" aria-label="Grafico historico da temperatura definida no Gree"></canvas>
-      <div class="history-empty" id="historyEmpty">O historico aparece apos o Gree confirmar alteracoes ou leituras.</div>
+      <div class="history-empty" id="historyEmpty">O histórico aparece após o Gree confirmar alterações ou leituras.</div>
       <div class="history-summary"><span id="historyLatest">Aguardando dados reais do aparelho</span><span id="historyRangeSummary"></span></div>
     </section>    <p class="view-note">Os dados aparecem quando o Gree responde pela rede local. Este app não mede a temperatura interna do quarto.</p>
   </section>
@@ -130,15 +135,17 @@
         <article class="comfort-profile" data-profile="sono"><div><strong>Sono</strong><small>Seu ajuste noturno</small></div><select aria-label="Modo para Sono"><option>Frio</option><option>Calor</option><option>Auto</option></select><label><input type="number" min="16" max="30" value="24" aria-label="Temperatura para Sono">°C</label><button class="settings-action profile-apply" type="button">Aplicar</button></article>
         <article class="comfort-profile" data-profile="trabalho"><div><strong>Trabalho</strong><small>Seu ajuste de foco</small></div><select aria-label="Modo para Trabalho"><option>Auto</option><option>Frio</option><option>Calor</option></select><label><input type="number" min="16" max="30" value="23" aria-label="Temperatura para Trabalho">°C</label><button class="settings-action profile-apply" type="button">Aplicar</button></article>
         <article class="comfort-profile" data-profile="relaxar"><div><strong>Relaxar</strong><small>Seu ajuste de descanso</small></div><select aria-label="Modo para Relaxar"><option>Frio</option><option>Auto</option><option>Calor</option></select><label><input type="number" min="16" max="30" value="24" aria-label="Temperatura para Relaxar">°C</label><button class="settings-action profile-apply" type="button">Aplicar</button></article>
+        <article class="comfort-profile" data-profile="economia"><div><strong>Economia</strong><small>Temperatura moderada</small></div><select aria-label="Modo para Economia"><option>Frio</option><option>Auto</option><option>Calor</option></select><label><input type="number" min="16" max="30" value="26" aria-label="Temperatura para Economia">°C</label><button class="settings-action profile-apply" type="button">Aplicar</button></article>
       </div>
     </section>
     <section class="settings-group" aria-label="Rotinas inteligentes">
       <div class="settings-group-heading"><strong>Rotinas inteligentes</strong><small>Regras salvas aqui enviam comandos reais ao Gree enquanto o app estiver na bandeja.</small></div>
       <form class="routine-form" id="routineForm">
-        <label for="routineType">Quando</label><select id="routineType"><option value="time">Em um horario diario</option><option value="hot">Quando estiver quente la fora</option><option value="cold">Quando estiver frio la fora</option></select>
-        <label id="routineTimeLabel" for="routineTime">Horario</label><input id="routineTime" type="time" value="22:00">
+        <label for="routineType">Quando</label><select id="routineType"><option value="time">Em horário marcado</option><option value="hot">Quando estiver quente la fora</option><option value="cold">Quando estiver frio la fora</option></select>
+        <label id="routineTimeLabel" for="routineTime">Horário</label><input id="routineTime" type="time" value="22:00">
         <label id="routineThresholdLabel" for="routineThreshold" hidden>Temperatura externa</label><div id="routineThresholdWrap" hidden><span id="routineThresholdPrefix">≥</span><input id="routineThreshold" type="number" min="-5" max="45" value="29"><span>°C</span></div>
-        <label for="routineAction">Acao</label><select id="routineAction"><option value="on">Ligar e ajustar</option><option value="adjust">Ajustar se ja estiver ligado</option><option value="off">Desligar</option></select>
+        <fieldset id="days"><legend>Repetir nos dias</legend><label>D<input type="checkbox" checked value="0" aria-label="Domingo"></label><label>S<input type="checkbox" checked value="1" aria-label="Segunda"></label><label>T<input type="checkbox" checked value="2" aria-label="Terça"></label><label>Q<input type="checkbox" checked value="3" aria-label="Quarta"></label><label>Q<input type="checkbox" checked value="4" aria-label="Quinta"></label><label>S<input type="checkbox" checked value="5" aria-label="Sexta"></label><label>S<input type="checkbox" checked value="6" aria-label="Sábado"></label></fieldset>
+<label for="routineAction">Ação</label><select id="routineAction"><option value="on">Ligar e ajustar</option><option value="adjust">Ajustar se ja estiver ligado</option><option value="off">Desligar</option></select>
         <label for="routineMode">Modo e temperatura</label><div class="routine-target"><select id="routineMode"><option>Frio</option><option>Calor</option><option>Auto</option></select><input id="routineTemp" type="number" required min="16" max="30" value="24" aria-label="Temperatura da rotina"><span>°C</span></div>
         <button class="settings-action" type="submit">Adicionar rotina</button>
       </form>

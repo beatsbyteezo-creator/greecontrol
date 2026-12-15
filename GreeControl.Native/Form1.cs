@@ -33,8 +33,8 @@ public sealed class Form1 : Window
     private double transitionTarget;
     private Action? afterHide;
 
-    private readonly WebView2CompositionControl browser = new() { DefaultBackgroundColor = System.Drawing.Color.FromArgb(25, 35, 45) };
-    private readonly Grid panel = new() { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 35, 45)), Opacity = 0 };
+    private readonly WebView2CompositionControl browser = new() { DefaultBackgroundColor = System.Drawing.Color.FromArgb(25, 28, 27) };
+    private readonly Grid panel = new() { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 28, 27)), Opacity = 0 };
     private readonly Forms.NotifyIcon trayIcon;
     private Process? bridge;
     private bool reallyExit;
@@ -46,6 +46,16 @@ public sealed class Form1 : Window
     private string? pendingUpdateNotice;
     private string? pendingUpdateAction;
     private bool pendingUpdatePersistent;
+
+    private async Task QuickAsync(string key)
+    {
+        if (!webPageReady || browser.CoreWebView2 is null) { RestoreFromTray(); return; }
+        try
+        {
+            await browser.CoreWebView2.ExecuteScriptAsync($"window.greeQuick?.({JsonSerializer.Serialize(key)})");
+        }
+        catch (InvalidOperationException) { if (!closed) RestoreFromTray(); }
+    }
 
     public Form1()
     {
@@ -62,6 +72,10 @@ public sealed class Form1 : Window
         var icon = File.Exists(iconPath) ? new System.Drawing.Icon(iconPath) : null;
         var trayMenu = new Forms.ContextMenuStrip();
         trayMenu.Items.Add("Abrir Gree Control", null, (_, _) => RestoreFromTray());
+        trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        foreach (var (title, key) in new[] { ("Ligar", "on"), ("Desligar", "off"), ("Aumentar 1 °C", "plus"), ("Diminuir 1 °C", "minus"), ("Sono", "sono"), ("Trabalho", "trabalho"), ("Economia", "economia"), ("Relaxar", "relaxar") })
+            trayMenu.Items.Add(title, null, async (_, _) => await QuickAsync(key));
+        trayMenu.Items.Add(new Forms.ToolStripSeparator());
         trayMenu.Items.Add("Sair", null, (_, _) => ExitFromTray());
         trayIcon = new Forms.NotifyIcon
         {
@@ -140,6 +154,8 @@ public sealed class Form1 : Window
     private void HideToTray()
     {
         panelRequested = false;
+        if (webPageReady && browser.CoreWebView2 is not null)
+            _ = browser.CoreWebView2.ExecuteScriptAsync("window.greePanelVisible=false");
         entranceRequest++;
         AnimatePanel(0);
     }
@@ -150,6 +166,8 @@ public sealed class Form1 : Window
             return;
 
         panelRequested = true;
+        if (webPageReady && browser.CoreWebView2 is not null)
+            _ = browser.CoreWebView2.ExecuteScriptAsync("window.greePanelVisible=true;window.dispatchEvent(new Event('gree:view'));window.greeActions?.refreshStatus()");
         PositionAboveClock();
         Show();
         Activate();
@@ -393,6 +411,11 @@ public sealed class Form1 : Window
             browser.CoreWebView2.WebMessageReceived += (_, message) =>
             {
                 var text = message.TryGetWebMessageAsString();
+                if (text.StartsWith("quick:", StringComparison.Ordinal))
+                {
+                    trayIcon.ShowBalloonTip(2500, "Gree Control", text[6..], Forms.ToolTipIcon.Info);
+                    return;
+                }
                 if (text == "hide-panel")
                 {
                     HideToTray();

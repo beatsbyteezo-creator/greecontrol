@@ -70,9 +70,10 @@ test('bridge serializes clients, verifies adjustments and shares routines',async
   assert.equal(adjusted.data.outcome.ok,true);
   assert.equal(adjusted.data.state.Mod,0);
   assert.equal(adjusted.data.state.SetTem,26);
-  const routine={id:'test',type:'time',time:'22:00',action:'off',mode:'Frio',temp:24};
+  const routine={id:'test',days:[1,3],type:'time',time:'22:00',action:'off',mode:'Frio',temp:24};
   assert.equal((await request('/api/routines',mobile,{action:'add',routine})).status,200);
-  assert.equal((await request('/api/routines',admin)).data[0].id,routine.id);
+  assert.deepEqual((await request('/api/routines',admin)).data[0].days,[1,3]);
+  assert.notEqual((await request('/api/routines',admin,{action:'add',routine:{...routine,id:'bad',days:[7]}})).status,200);
   const {id}= (await request('/api/access',admin)).data.sessions[0];
   assert.equal((await request('/api/access',admin,{revoke:id})).status,200);
   assert.equal((await request('/api/routines',mobile)).status,404);

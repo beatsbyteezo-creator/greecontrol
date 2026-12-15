@@ -6,7 +6,7 @@
     if(!token)throw new Error('Pareie este dispositivo para continuar.');
     const headers={'x-gree-token':token};
     const request=body===undefined?{headers}:{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)};
-    const response=await fetch(path,request);
+    const response=await fetch(path,{...request,signal:AbortSignal.timeout(12000)});
     const data=await response.json().catch(()=>null);
     if(!response.ok)throw new Error(data?.error||'Não foi possível acessar o Gree Control.');
     return data;
@@ -20,19 +20,19 @@
     recovery.hidden=kind!=='disconnected'||!token;
   }
   const modesWire=[1,4,2,3,0], fansWire=[0,1,3,5], vanesWire=[0,1,2,4,6];
-  const labels=['Auto','Balanco','Alto','Medio','Baixo'];
+  const labels=['Auto','Balanço','Alto','Médio','Baixo'];
   const pairDialog=$('#pairDialog'),pairForm=$('#pairForm'),pairCode=$('#pairCode'),pairMessage=$('#pairMessage');
   if(!token){setTimeout(()=>{if(!pairDialog.open)pairDialog.showModal()},80)}
   pairForm.onsubmit=async event=>{
     event.preventDefault();pairMessage.textContent='Validando código…';
     try{
       const response=await fetch('/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:pairCode.value.trim()})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível parear este Safari.');
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível parear este dispositivo.');
       token=data.token;localStorage.setItem('gree.sessionToken',token);sessionStorage.setItem('gree.sessionToken',token);location.reload();
     }catch(error){pairMessage.textContent=error.message;}
   };
   const controls=$$('#pw,#tempSlider,#velBtn,.mode,#fanSlider,.fan .v,.chip');
-  let state=null, pending=0, requests=Promise.resolve(), reconnectTimer=0, retryDelay=5000, connecting=false;
+  let countdown=0,state=null, pending=0, requests=Promise.resolve(), reconnectTimer=0, retryDelay=5000, connecting=false;
   const rememberedIP=()=>{try{return localStorage.getItem('gree.lastIP')||''}catch{return ''}};
   const rememberIP=ip=>{try{if(ip)localStorage.setItem('gree.lastIP',ip)}catch{}};
   st.on=false;
@@ -40,13 +40,13 @@
     const saved=JSON.parse(localStorage.getItem('gree.lastReading'));
     if(Number.isInteger(saved?.temp)&&Number.isFinite(saved?.at))st.lastReading=saved;
   }catch{}
-  if(token)fetch('/api/info',{headers:{'x-gree-token':token}}).then(response=>{
+  if(token)fetch('/api/info',{signal:AbortSignal.timeout(8000),headers:{'x-gree-token':token}}).then(response=>{
     if(!response.ok){
-      if(!new URLSearchParams(location.search).has('token')){
+      if([401,404].includes(response.status)&&!new URLSearchParams(location.search).has('token')){
         try{localStorage.removeItem('gree.sessionToken');sessionStorage.removeItem('gree.sessionToken')}catch{}
         token=null;
         if(!pairDialog.open)pairDialog.showModal();
-        showConnection('disconnected','Pareie este iPhone novamente');
+        showConnection('disconnected','Pareie este dispositivo novamente');
       }
       return null;
     }
@@ -92,7 +92,7 @@
     st.connected=true;
     st.ip=result.ip||'';
     st.on=state.Pow===1;
-    st.t=state.SetTem;
+    if(!st.tempDragging)st.t=state.SetTem;
     st.confirmedT=state.SetTem;
     if(Number.isInteger(state.SetTem)){
       st.lastReading={temp:state.SetTem,at:Date.now()};
@@ -122,7 +122,10 @@
   }
   function scheduleReconnect(){
     if(reconnectTimer||state||!token)return;
-    showConnection('disconnected','Desconectado');
+    showConnection('disconnected','Nova tentativa em '+Math.ceil(retryDelay/1000)+' s');
+    const end=Date.now()+retryDelay;
+    clearInterval(countdown);
+    countdown=setInterval(()=>{if(!reconnectTimer||state||connecting){clearInterval(countdown);return}showConnection('disconnected','Nova tentativa em '+Math.max(1,Math.ceil((end-Date.now())/1000))+' s')},1000);
     reconnectTimer=setTimeout(()=>{
       reconnectTimer=0;
       retryDelay=Math.min(20000,Math.round(retryDelay*1.35));
@@ -132,28 +135,68 @@
   function run(input){
     if(pending&&input.action==='status')return Promise.resolve(null);
     pending++;
+    syncSteps();
     const request=requests.then(()=>send(input)).finally(()=>{
       pending--;
+      syncSteps();
       if(!pending&&!state&&!connecting)scheduleReconnect();
     });
     requests=request.catch(()=>{});
     return request;
   }
+  const samples=[];
+  function report(ms){
+    samples.push(ms);if(samples.length>10)samples.shift();
+    const good=samples.filter(x=>x!==null);
+    $('#health').textContent=(ms===null?'Sem resposta':ms+' ms')+' · '+good.length+' de '+samples.length+' consultas com resposta · '+new Date().toLocaleTimeString('pt-BR');
+  }
+  $('#probe').onclick=async e=>{
+    const button=e.currentTarget;
+    if(pending||connecting)return;
+    button.disabled=true;
+    try{await window.greeActions.refreshStatus()}finally{button.disabled=false}
+  };
+  window.greeQuick=async key=>{
+    const tell=text=>window.chrome?.webview?.postMessage('quick:'+text);
+    if(pending||connecting)return tell('Aguarde a consulta atual.');
+    if(!state)return tell('Aparelho desconectado.');
+    if(['sono','trabalho','economia','relaxar'].includes(key)){
+      const result=await window.greePresetApply(key);
+      return tell(result?.message||'Não foi possível aplicar o perfil.');
+    }
+    const power=key==='on'||key==='off';
+    const value=power?Number(key==='on'):Math.max(16,Math.min(30,st.confirmedT+(key==='plus'?1:-1)));
+    const name=power?'Pow':'SetTem';
+    const r=await command(name,value);
+    tell(r?.state?.[name]===value?(power?(value?'Ligado':'Desligado'):value+' °C'):'Ajuste não confirmado.');
+  };
   async function send(input){
+    const start=performance.now();
     if(input.action==='command'&&!state)return null;
     try{
-      const response=await fetch('/api',{method:'POST',headers:{'x-gree-token':token,'content-type':'application/json'},body:JSON.stringify(input)});
+      const response=await fetch('/api',{signal:AbortSignal.timeout(input.action==='status'?6500:32000),method:'POST',headers:{'x-gree-token':token,'content-type':'application/json'},body:JSON.stringify(input)});
       const result=await response.json();
-      if(response.status===409){message.textContent=result.error;return null}
+      if(response.status===409){
+        message.textContent=result.error;
+        if(state){
+          st.t=st.confirmedT;
+          render();
+          showConnection('connected','Ocupado · atualizando');
+          setTimeout(()=>void window.greeActions.refreshStatus(),1200);
+        }
+        return null;
+      }
       if(!response.ok)throw new Error(result.error||'Falha na comunicacao com o Gree');
       apply(result);
+      if(input.action==='status'||input.action==='connect')report(Math.round(performance.now()-start));
       message.textContent=result.outcome?.ok===false?result.outcome.message:'';
       if(input.action==='command'&&message.textContent){showConnection('connected',message.textContent);connection.title=message.textContent}
       if(input.action==='connect')dialog.close();
       return result;
     }catch(error){
-      message.textContent=error.message;
-      connection.title=error.message;
+      if(input.action==='status'||input.action==='connect')report(null);
+      message.textContent=error.name==='TimeoutError'?'Tempo de resposta esgotado.':error.message;
+      connection.title=message.textContent;
       if(input.action!=='connect')showConnection('disconnected','Conexão perdida');
       state=null;
       st.on=false;
@@ -175,9 +218,11 @@
     try{
       const saved=scanOnly?'':rememberedIP();
       if(saved){
+        showConnection('searching','Reconectando ao último aparelho…');
         let result=await run({action:'connect',ip:saved});
         if(result){retryDelay=5000;return}
       }
+      showConnection('searching','Buscando na rede local…');
       const result=await run({action:'connect'});
       if(result){
         retryDelay=5000;
@@ -229,6 +274,17 @@
   };
   $('#pw').onclick=()=>command('Pow',st.on?0:1);
   const tempSlider=$('#tempSlider');
+  const steps=$$('.degree');
+  function syncSteps(){
+    steps.forEach((b,i)=>b.disabled=!state||!!pending|| (i?st.t>=30:st.t<=16));
+  }
+  steps.forEach((b,i)=>b.onclick=()=>{
+    if(!state||pending)return;
+    const value=Math.min(30,Math.max(16,st.confirmedT+(i?1:-1)));
+    if(value!==st.confirmedT)void command('SetTem',value);
+  });
+  window.addEventListener('online',()=>void window.greeActions.refreshStatus());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void window.greeActions.refreshStatus()});
   tempSlider.oninput=()=>{
     st.tempDragging=true;
     st.t=Number(tempSlider.value);
@@ -251,7 +307,8 @@
   $('.chip[data-t="sono"]').onclick=()=>{if(state)command('SwhSlp',state.SwhSlp===1?0:1)};
   $('.chip[data-t="aletas"]').onclick=()=>{if(state)command('SwUpDn',vanesWire[(st.vane+1)%vanesWire.length])};
   $('#openConnectionSettings').onclick=open;
+  syncSteps();
   updateControls();
   setTimeout(()=>void connectAutomatically(),150);
-  setInterval(()=>{if(state&&!document.hidden)void run({action:'status'})},10000);
+  setInterval(()=>{if(state&&window.greePanelVisible!==false&&!document.hidden)void run({action:'status'})},10000);
 }

@@ -2,7 +2,15 @@
 
 Aplicativo para Windows que controla aparelhos Gree pela rede local. A interface roda em uma janela nativa com WebView2; o Edge não abre como navegador.
 
-O painel usa vidro fosco para suavizar o conteúdo que está atrás dele. Quando o desfoque do Windows está indisponível, o painel reduz a transparência para preservar a leitura. Ele abre com uma animação curta e volta para a bandeja quando outra janela ganha foco.
+O painel grafite com detalhes em verde-menta volta à bandeja quando outra janela ganha foco.
+
+## Novidades da versão 1.3.0
+
+- Clique com o botão direito no ícone da bandeja para ligar, desligar, ajustar um grau ou aplicar um perfil.
+- Em Configurações, personalize Sono, Trabalho, Relaxar e Economia. Escolha os dias da semana para as rotinas por horário. Mantenha o aplicativo aberto na bandeja para executar as rotinas.
+- Em Detalhes, confira o tempo de resposta e teste a conexão. O painel tenta se reconectar automaticamente.
+- Para estimar a energia nas últimas 24 horas, informe a potência elétrica média em watts. O cálculo usa os intervalos observados entre leituras próximas e ignora lacunas superiores a seis minutos. A estimativa não substitui um medidor.
+- A animação do aparelho pausa com o painel oculto e respeita a preferência de movimento reduzido.
 
 ## Instalação no Windows
 

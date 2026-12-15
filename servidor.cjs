@@ -66,7 +66,7 @@ async function readJson(req,limit){
  return input;
 }
 function validRoutine(item){
- return item&&typeof item.id==='string'&&item.id.length<=80&&
+ return item&&(item.days===undefined||(Array.isArray(item.days)&&item.days.length>0&&item.days.length<=7&&item.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)))&&typeof item.id==='string'&&item.id.length<=80&&
   ['on','off','adjust'].includes(item.action)&&['Frio','Calor','Auto'].includes(item.mode)&&
   Number.isInteger(item.temp)&&item.temp>=16&&item.temp<=30&&
   (item.type==='time'?/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.time):
@@ -121,8 +121,8 @@ const server=http.createServer(async (req,res)=>{
     const {action,routine,id,enabled,outcome}=await readJson(req,4096);
     let next;
     if(action==='add'&&validRoutine(routine)&&routines.length<64){
-     const {id,type,time,threshold,action,mode,temp,enabled}=routine;
-     next=routines.some(item=>item.id===id)?routines:[...routines,{id,type,time,threshold,action,mode,temp,enabled:enabled!==false}];
+     const {id,type,time,threshold,action,mode,temp,days,enabled}=routine;
+     next=routines.some(item=>item.id===id)?routines:[...routines,{id,type,time,threshold,action,mode,temp,days,enabled:enabled!==false}];
     }else if(action==='remove')next=routines.filter(item=>item.id!==id);
     else if(action==='toggle'&&typeof enabled==='boolean')next=routines.map(item=>item.id===id?{...item,enabled}:item);
     else if(action==='outcome'&&admin){

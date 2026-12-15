@@ -10,7 +10,7 @@
   const actionText={on:'ligar e ajustar',adjust:'ajustar se ligado',off:'desligar'};
 
   function describe(routine){
-    const trigger=routine.type==='time'?`Todos os dias às ${routine.time}`:
+    const trigger=routine.type==='time'?`${routine.days?.length<7?routine.days.map(i=>['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][i]).join(' · '):'Todos os dias'} às ${routine.time}`:
       `Quando fora ${routine.type==='hot'?'≥':'≤'} ${routine.threshold}°C`;
     const setting=routine.action==='off'?'':` · ${routine.mode} ${routine.temp}°C`;
     return `${trigger} · ${actionText[routine.action]}${setting}`;
@@ -98,7 +98,7 @@
   }
 
   function updateFields(){
-    const isTime=type.value==='time';
+    const isTime=type.value==='time';$('#days').hidden=!isTime;
     $('#routineTimeLabel').hidden=$('#routineTime').hidden=!isTime;
     $('#routineTime').required=isTime;
     $('#routineThresholdLabel').hidden=$('#routineThresholdWrap').hidden=isTime;
@@ -113,10 +113,12 @@
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const submit=form.querySelector('button[type=submit]');
+    const days=type.value==='time'?[...form.querySelectorAll('#days input:checked')].map(n=>+n.value):undefined;
+    if(days&&!days.length){notice.textContent='Escolha pelo menos um dia.';return}
     submit.disabled=true;
     const routine={
       id:crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),
-      type:type.value,time:$('#routineTime').value,threshold:Number($('#routineThreshold').value),
+      days,type:type.value,time:$('#routineTime').value,threshold:Number($('#routineThreshold').value),
       action:$('#routineAction').value,mode:$('#routineMode').value,temp:Number($('#routineTemp').value),enabled:true
     };
     await change({action:'add',routine});
@@ -146,6 +148,7 @@
     const currentMinute=now.getHours()*60+now.getMinutes();
     let event=date;
     if(routine.type==='time'){
+      if(routine.days&&!routine.days.includes(now.getDay()))return;
       const [hours,minutes]=routine.time.split(':').map(Number);
       const delay=currentMinute-(hours*60+minutes);
       if(routine.lastDay===date||delay<0||delay>=10)return;
